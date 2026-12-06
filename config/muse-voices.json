@@ -1,0 +1,25 @@
+{
+  "sample_line": "Hi, I'm Muse. This is a quick preview of how I sound.",
+  "voices": [
+    {
+      "voice_id": "avocado_v2:vd2_r8_rep5k_2849_v068_28k_g5k",
+      "voice_name": "Chatty Shell"
+    },
+    {
+      "voice_id": "avocado_v2:isabella",
+      "voice_name": "Soothing Ribbon"
+    },
+    {
+      "voice_id": "avocado_v2:vd2_r8_rep5k_2873_v068_28k_g5k",
+      "voice_name": "Bantering Oak"
+    },
+    {
+      "voice_id": "avocado_v2:paloma",
+      "voice_name": "Lilting Swing"
+    },
+    {
+      "voice_id": "avocado_v2:vd2_r8_rep5k_2841_v068_28k_g5k",
+      "voice_name": "Strolling Oak"
+    }
+  ]
+}

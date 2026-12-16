@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<title>Christmas Wrapping Paper Reveal</title>
+
+<style>
+body {
+    margin: 0;
+    background: #101010;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: Arial, sans-serif;
+}
+
+canvas {
+    width: auto;
+    height: 90vh;
+    max-width: 100vw;
+    object-fit: contain;
+}
+
+.controls {
+    position: fixed;
+    bottom: 12px;
+    display: flex;
+    gap: 10px;
+}
+
+button {
+    padding: 12px 20px;
+    background: #d5b878;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+#status {
+    position: fixed;
+    top: 12px;
+    color: #e2c995;
+    font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="reel" width="1080" height="1920"></canvas>
+
+<div id="status"></div>
+
+<div class="controls">
+    <button id="loadBtn">Load Artwork</button>
+    <button id="replayBtn">Replay</button>
+    <button id="exportBtn">Export Video</button>
+    <input id="fileInput" type="file" accept="image/*" hidden>
+</div>
+
+<script>
+
+const canvas = document.getElementById("reel");
+const ctx = canvas.getContext("2d");
+const statusEl = document.getElementById("status");
+
+const W = 1080;
+const H = 1920;
+const duration = 10000;
+
+// Edge positions shared by the tear sequence.
+const TOP_EDGE_Y = 410;
+const MID_EDGE_Y = 900;
+const BOTTOM_EDGE_Y = 1640;
+const BOTTOM_SLOPE = 0.10;
+
+const artwork = new Image();
+
+let start = performance.now();
+let recording = false;
+
+function setStatus(text) {
+    statusEl.textContent = text;
+}
+
+function clamp(x) {
+    return Math.max(0, Math.min(1, x));
+}
+
+function ease(x) {
+    x = clamp(x);
+    return x * x * (3 - 2 * x);
+}
+
+function random(n) {
+    const x = Math.sin(n * 127.1) * 43758.5453;
+    return x - Math.floor(x);
+}
+
+function centredText(text, y, size, colour, font) {
+    ctx.fillStyle = colour;
+    ctx.font = `${size}px ${font}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, W / 2, y);
+}
+
+/* REVEALED CHRISTMAS ARTWORK */
+
+function drawArtwork() {
+
+    ctx.fillStyle = "#17372c";
+    ctx.fillRect(0, 0, W, H);
+
+    if (artwork.complete && artwork.naturalWidth) {
+
+        // Preserve the original artwork proportions.
+        const scale = W / artwork.naturalWidth;
+        const height = artwork.naturalHeight * scale;
+
+        ctx.drawImage(
+            artwork,
+            0,
+            (H - height) / 2,
+            W,
+            height
+        );
+    }
+
+    // Replace the original offer panel.
+    const panel = ctx.createLinearGradient(
+        0, 770, 0, 1240
+    );
+
+    panel.addColorStop(0, "#203c30");
+    panel.addColorStop(1, "#10281f");
+
+    ctx.fillStyle = panel;
+    ctx.fillRect(255, 810, 570, 410);
+
+    ctx.strokeStyle = "#bca16b";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(255, 810, 570, 410);
+    ctx.strokeRect(263, 818, 554, 394);
+
+    centredText(
+        "DAY 2 · WED 16 DEC",
+        855, 27, "#e2c995", "Arial"
+    );
+
+    centredText(
+        "Dermal Filler",
+        925, 65, "#fff8e7", "Georgia"
+    );
+
+    centredText(
+        "3 for 2",
+        1025, 100, "#fff8e7", "Georgia"
+    );
+
+    ctx.fillStyle = "#c9aa70";
+    ctx.fillRect(280, 1090, 520, 60);
+
+    centredText(
+        "YOUR THIRD TREATMENT FREE",
+        1120, 25, "#142a20", "Arial"
+    );
+
+    centredText(
+        "Subject to consultation and suitability",
+        1180, 21, "#e2c995", "Arial"
+    );
+}
+
+/* REALISTIC WRAPPING PAPER TEXTURE */
+
+const paper = document.createElement("canvas");
+
+paper.width = W;
+paper.height = H;
+
+const p = paper.getContext("2d");
+
+function createPaper() {
+
+    p.fillStyle = "#f1e7d2";
+    p.fillRect(0, 0, W, H);
+
+    // Traditional vertical Christmas stripes.
+    const stripes = [
+        ["#9b2826", 25],
+        ["#e9dfc9", 9],
+        ["#284d37", 18],
+        ["#c7aa70", 5],
+        ["#f1e7d2", 15]
+    ];
+
+    let x = 0;
+
+    while (x < W) {
+        for (const [colour, width] of stripes) {
+            p.fillStyle = colour;
+            p.fillRect(x, 0, width, H);
+            x += width;
+        }
+    }
+
+    // Fine paper grain.
+    for (let i = 0; i < 90000; i++) {
+
+        const px = random(i * 3) * W;
+        const py = random(i * 3 + 1) * H;
+
+        p.fillStyle = i % 2
+            ? "rgba(255,255,255,0.08)"
+            : "rgba(0,0,0,0.06)";
+
+        p.fillRect(px, py, 1.5, 2);
+    }
+
+    // Subtle folds and lighting.
+    const light = p.createLinearGradient(0, 0, W, 0);
+
+    light.addColorStop(0, "rgba(0,0,0,0.15)");
+    light.addColorStop(0.4, "rgba(255,255,255,0.09)");
+    light.addColorStop(1, "rgba(0,0,0,0.12)");
+
+    p.fillStyle = light;
+    p.fillRect(0, 0, W, H);
+}
+
+createPaper();
+
+/* IRREGULAR TORN PAPER EDGES */
+
+function tornEdge(y, seed, slope = 0) {
+
+    const points = [];
+
+    for (let x = 0; x <= W; x += 6) {
+
+        const noise = (random(x + seed) - 0.5) * 18;
+        const wave = Math.sin(x * 0.035) * 7;
+
+        points.push([
+            x,
+            y + noise + wave + x * slope
+        ]);
+    }
+
+    return points;
+}
+
+// Height of a torn edge at any x, interpolated between its points.
+function edgeY(edge, x) {
+
+    const i = Math.max(0, Math.min(edge.length - 2, Math.floor(x / 6)));
+    const [x0, y0] = edge[i];
+    const [x1, y1] = edge[i + 1];
+
+    return y0 + (y1 - y0) * clamp((x - x0) / (x1 - x0));
+}
+
+// The torn edges never change, so build them once.
+const topEdge = tornEdge(TOP_EDGE_Y, 22);
+const midEdge = tornEdge(MID_EDGE_Y, 56);
+const bottomEdge = tornEdge(BOTTOM_EDGE_Y, 91, BOTTOM_SLOPE);
+
+/*
+ * Draw the paper on one side of a torn edge, limited to the
+ * horizontal strip x0..x1 (the part of the tear that has happened).
+ */
+function drawPaperSection(edge, top, x0 = 0, x1 = W) {
+
+    if (x1 <= x0) return;
+
+    ctx.save();
+
+    ctx.beginPath();
+    ctx.rect(x0, 0, x1 - x0, H);
+    ctx.clip();
+
+    ctx.beginPath();
+    ctx.moveTo(0, top ? 0 : H);
+    edge.forEach(([x, y]) => ctx.lineTo(x, y));
+    ctx.lineTo(W, top ? 0 : H);
+    ctx.closePath();
+
+    ctx.shadowColor = "rgba(0,0,0,0.4)";
+    ctx.shadowBlur = 20;
+    ctx.shadowOffsetY = top ? 12 : -12;
+
+    ctx.fillStyle = "#f4ead8";
+    ctx.fill();
+
+    ctx.shadowColor = "transparent";
+    ctx.clip();
+
+    ctx.drawImage(paper, 0, 0);
+
+    // Exposed white paper fibres.
+    ctx.beginPath();
+
+    edge.forEach(([x, y], i) => {
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    });
+
+    ctx.strokeStyle = "#fff8e9";
+    ctx.lineWidth = 8;
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+/* CURLING UNDERSIDE OF THE WRAPPING PAPER */
+
+function drawCurl(x, y, height, width, direction) {
+
+    if (height <= 0) return;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(direction, 1);
+
+    const curl = ctx.createLinearGradient(
+        -width, 0, width, 0
+    );
+
+    curl.addColorStop(0, "#c5b9a4");
+    curl.addColorStop(0.45, "#fff7e8");
+    curl.addColorStop(0.8, "#e7dbc6");
+    curl.addColorStop(1, "#a89b87");
+
+    ctx.shadowColor = "rgba(0,0,0,0.35)";
+    ctx.shadowBlur = 28;
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+
+    ctx.bezierCurveTo(
+        -width, -15,
+        -width, height * 0.75,
+        0, height
+    );
+
+    ctx.bezierCurveTo(
+        width * 0.45, height * 0.7,
+        width * 0.45, height * 0.2,
+        0, 0
+    );
+
+    ctx.closePath();
+    ctx.fillStyle = curl;
+    ctx.fill();
+
+    ctx.restore();
+}
+
+/* ANIMATION SEQUENCE */
+
+function render(time) {
+
+    const t = Math.min(time / 1000, duration / 1000);
+
+    drawArtwork();
+
+    // First moment: completely wrapped.
+    if (t < 0.8) {
+        ctx.drawImage(paper, 0, 0);
+        return;
+    }
+
+    // First tear travels from left to right.
+    const first = ease((t - 0.8) / 2.8);
+
+    // Second tear travels from right to left, down to a slanted edge.
+    const second = ease((t - 4.0) / 3.0);
+
+    // Where the second tear has reached. Left of this point the paper
+    // still hangs from the middle edge; right of it, from the low edge.
+    const secondX = W * (1 - second);
+
+    drawPaperSection(topEdge, true);
+    drawPaperSection(midEdge, false, 0, secondX);
+    drawPaperSection(bottomEdge, false, secondX, W);
+
+    if (first < 1) {
+
+        const revealX = first * W;
+
+        ctx.save();
+
+        ctx.beginPath();
+        ctx.rect(revealX, 0, W - revealX, H);
+        ctx.clip();
+
+        ctx.drawImage(paper, 0, 0);
+        ctx.restore();
+
+        drawCurl(
+            revealX,
+            edgeY(topEdge, revealX),
+            edgeY(midEdge, revealX) - edgeY(topEdge, revealX),
+            110,
+            1
+        );
+    }
+
+    if (second > 0 && second < 1) {
+
+        const yTop = edgeY(midEdge, secondX);
+        const yBottom = edgeY(bottomEdge, secondX);
+
+        drawCurl(
+            secondX,
+            yTop,
+            yBottom - yTop,
+            130,
+            -1
+        );
+    }
+}
+
+function animate(now) {
+
+    render(now - start);
+    requestAnimationFrame(animate);
+}
+
+function restart() {
+    start = performance.now();
+}
+
+/* ARTWORK LOADING */
+
+artwork.onload = () => {
+    setStatus("");
+    restart();
+};
+
+artwork.onerror = () => {
+    setStatus("christmas.jpg not found: use Load Artwork");
+};
+
+artwork.src = "christmas.jpg";
+
+// Loading the image from a file picker or drag and drop keeps the
+// canvas exportable, even when the page is opened straight from disk.
+function loadArtworkFile(file) {
+
+    if (!file || !file.type.startsWith("image/")) return;
+
+    artwork.src = URL.createObjectURL(file);
+}
+
+const fileInput = document.getElementById("fileInput");
+
+document.getElementById("loadBtn").onclick = () => fileInput.click();
+
+fileInput.onchange = () => loadArtworkFile(fileInput.files[0]);
+
+document.addEventListener("dragover", event => event.preventDefault());
+
+document.addEventListener("drop", event => {
+    event.preventDefault();
+    loadArtworkFile(event.dataTransfer.files[0]);
+});
+
+document.getElementById("replayBtn").onclick = () => {
+    if (!recording) restart();
+};
+
+// Run the animation even if the artwork has not loaded yet.
+requestAnimationFrame(animate);
+
+/* LOCAL VIDEO EXPORT */
+
+function pickVideoFormat() {
+
+    const formats = [
+        ["video/mp4;codecs=avc1.42E01E", "mp4"],
+        ["video/mp4", "mp4"],
+        ["video/webm;codecs=vp9", "webm"],
+        ["video/webm;codecs=vp8", "webm"],
+        ["video/webm", "webm"]
+    ];
+
+    return formats.find(([type]) =>
+        MediaRecorder.isTypeSupported(type)
+    );
+}
+
+function canvasIsExportable() {
+
+    try {
+        ctx.getImageData(0, 0, 1, 1);
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
+function exportVideo() {
+
+    if (recording) return;
+
+    if (typeof MediaRecorder === "undefined") {
+        setStatus("This browser cannot record video");
+        return;
+    }
+
+    if (!canvasIsExportable()) {
+        setStatus(
+            "Export blocked for a file opened from disk: " +
+            "use Load Artwork, then export"
+        );
+        return;
+    }
+
+    const format = pickVideoFormat();
+
+    if (!format) {
+        setStatus("No supported video format in this browser");
+        return;
+    }
+
+    const [mimeType, extension] = format;
+
+    const stream = canvas.captureStream(30);
+
+    const recorder = new MediaRecorder(stream, {
+        mimeType,
+        videoBitsPerSecond: 12000000
+    });
+
+    const chunks = [];
+    const buttons = document.querySelectorAll("button");
+
+    recorder.ondataavailable = event => {
+        if (event.data.size) chunks.push(event.data);
+    };
+
+    recorder.onstop = () => {
+
+        stream.getTracks().forEach(track => track.stop());
+
+        const blob = new Blob(chunks, {
+            type: mimeType.split(";")[0]
+        });
+
+        const link = document.createElement("a");
+
+        link.href = URL.createObjectURL(blob);
+        link.download = `christmas-day-2.${extension}`;
+        link.click();
+
+        recording = false;
+        buttons.forEach(button => button.disabled = false);
+        setStatus("");
+    };
+
+    recording = true;
+    buttons.forEach(button => button.disabled = true);
+    setStatus("Recording… keep this tab open");
+
+    restart();
+    recorder.start();
+
+    setTimeout(() => recorder.stop(), duration);
+}
+
+document.getElementById("exportBtn").onclick = exportVideo;
+
+</script>
+</body>
+</html>
